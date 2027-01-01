@@ -919,6 +919,7 @@ const shuffled = arr => {
 const icon = (name, cls = '') => `<i data-lucide="${name}"${cls ? ` class="${cls}"` : ''} aria-hidden="true"></i>`;
 const LTR = 'dir="ltr" lang="en"';
 /* Arabic translation of the question and the answer, behind a button */
+const trOpen = new Set();          /* which translation panels are open (keyed type:n) */
 const TR_OPT = /^([A-D])\)\s*(.+)$/;
 function trLine(line) {
   const m = String(line).trim().match(TR_OPT);
@@ -942,13 +943,19 @@ function trBody(src) {
   flush();
   return out.join('');
 }
-function trBlock(item) {
+function trBlock(item, opts) {
   if (!item || !item.trq || !item.tra) return '';
-  return `<div class="ar-explain">
-    <button class="link-btn ar-btn" type="button" data-ar="1" aria-expanded="false">${icon('languages')} ${t('tr.btn')}</button>
-    <div class="ar-panel tr-panel" dir="rtl" lang="ar" hidden>
+  const o = opts || {};
+  const withAns = o.answer !== false;          /* answer translation only when allowed */
+  const key = o.key || '';
+  const open = key ? trOpen.has(key) : false;
+  const label = withAns ? t('tr.btn') : t('tr.btnQ');
+  const hideLabel = withAns ? t('tr.hide') : t('tr.hideQ');
+  return `<div class="ar-explain"${key ? ` data-trkey="${esc(key)}"` : ''}>
+    <button class="link-btn ar-btn" type="button" data-ar="1" data-lbl="${esc(label)}" data-hide="${esc(hideLabel)}" aria-expanded="${open}">${icon(open ? 'chevron-up' : 'languages')} ${open ? hideLabel : label}</button>
+    <div class="ar-panel tr-panel" dir="rtl" lang="ar"${open ? '' : ' hidden'}>
       <div class="tr-block"><span class="tr-lbl">السؤال</span>${(item.trq || []).map(trLine).join('')}</div>
-      <div class="tr-block"><span class="tr-lbl">الإجابة</span>${trBody(item.tra)}</div>
+      ${withAns ? `<div class="tr-block"><span class="tr-lbl">الإجابة</span>${trBody(item.tra)}</div>` : ''}
     </div>
   </div>`;
 }
@@ -1405,6 +1412,8 @@ const I18N = {
     'common.more': 'المزيد',
     'common.diagram': 'رسم',
     'tr.btn': 'ترجمة',
+    'tr.btnQ': 'ترجمة السؤال',
+    'tr.hideQ': 'إخفاء ترجمة السؤال',
     'tr.hide': 'إخفاء الترجمة',
     'common.q': 'س',
     'common.mcqShort': 'اختيار',
@@ -1636,6 +1645,8 @@ const I18N = {
     'common.more': 'more',
     'common.diagram': 'Diagram',
     'tr.btn': 'Translation',
+    'tr.btnQ': 'Translation of the question',
+    'tr.hideQ': 'Hide question translation',
     'tr.hide': 'Hide translation',
     'common.q': 'Q',
     'common.mcqShort': 'MCQ',
@@ -2224,7 +2235,6 @@ function renderQuiz(type) {
           <button class="link-btn" data-act="full">${icon('chevron-down')} ${t('quiz.fullAnswer')}</button>
           <div class="full-body" hidden ${LTR}>${esc(item.a || '')}</div>
         </div>
-        ${trBlock(item)}
       </div>
     </div>`;
   }
@@ -2281,6 +2291,7 @@ function renderQuiz(type) {
       <button class="icon-toggle ${bookmarked ? 'on' : ''}" data-act="bookmark" title="${t('common.bookmark')}" aria-label="${t('common.bookmark')}" aria-pressed="${bookmarked}">${icon('bookmark')}</button>
     </div>
     <h3 class="qtext" ${LTR}>${esc(item.q)}</h3>
+    ${trBlock(item, { answer: !isExam && !!practiceRec, key: type + ':' + item.n })}
     ${optsHTML}
     ${feedback}
     <div class="qnav">
@@ -3307,7 +3318,9 @@ document.addEventListener('click', e => {
   const opening = panel.hidden;
   panel.hidden = !opening;
   btn.setAttribute('aria-expanded', String(opening));
-  btn.innerHTML = `${icon(opening ? 'chevron-up' : 'languages')} ${opening ? t('tr.hide') : t('tr.btn')}`;
+  const k = wrap.dataset ? wrap.dataset.trkey : '';
+  if (k) { if (opening) trOpen.add(k); else trOpen.delete(k); }
+  btn.innerHTML = `${icon(opening ? 'chevron-up' : 'languages')} ${opening ? (btn.dataset.hide || t('tr.hide')) : (btn.dataset.lbl || t('tr.btn'))}`;
   if (window.lucide) lucide.createIcons({ nodes: [btn] });
 });
 
